@@ -1,0 +1,103 @@
+# II-NVM (RA-L 2025) headless replication demo (ROS 2 Humble).
+#
+# The first part repeats the upstream Docker/Dockerfile.ros2 word for word (so its build cache is shared):
+# Humble desktop, Ceres 2.1, Livox SDK2 and livox_ros_driver2. Upstream then clones the ROS2 branch and
+# builds it, and that build fails with
+#   main.cpp: 'virtual II_NVM_Node::~II_NVM_Node()' is private within this context (std::make_shared).
+# Here the local checkout (same commit as GitHub ROS2 HEAD, 2707f29) is copied in instead. The image copy is
+# patched to make the destructor public, then built and given a headless demo.
+#
+# Build (from the repo root):
+#   docker build --progress=plain -f docker/Dockerfile.demo -t osrr/chengwei0427__ii-nvm:demo .
+# Data: NTU-VIRAL eee_03, first 100 s, converted to a ROS 2 bag. The paper's own datasets are behind a
+# dead OneDrive link and Baidu Pan.
+#   docker/fetch_ntu_viral.sh ./ntu      # ~2 GB zip download + conversion -> ./ntu/eee_03_100s
+# Run (headless, ~2 min; prints the ATE against the Leica GT and "[demo] RESULT: PASS|FAIL"):
+#   docker run --rm --name osrr_iinvm -e ROS_DOMAIN_ID=128 -v $PWD/ntu:/data osrr/chengwei0427__ii-nvm:demo
+FROM osrf/ros:humble-desktop-full
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV ROS_DISTRO=humble
+
+# Install common dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    cmake \
+    build-essential \
+    libeigen3-dev \
+    libgoogle-glog-dev \
+    libgflags-dev \
+    libatlas-base-dev \
+    libsuitesparse-dev \
+    libtbb-dev \
+    libpcl-dev \
+    libyaml-cpp-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install ROS2 packages
+RUN apt-get update && apt-get install -y \
+    python3-colcon-common-extensions \
+    python3-rosdep \
+    ros-${ROS_DISTRO}-pcl-ros \
+    ros-${ROS_DISTRO}-pcl-conversions \
+    ros-${ROS_DISTRO}-eigen3-cmake-module \
+    ros-${ROS_DISTRO}-ament-cmake \
+    ros-${ROS_DISTRO}-ament-cmake-auto \
+    ros-${ROS_DISTRO}-rosidl-default-generators \
+    ros-${ROS_DISTRO}-rmw-cyclonedds-cpp \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Ceres Solver 2.x
+WORKDIR /tmp
+RUN git clone https://github.com/ceres-solver/ceres-solver.git && \
+    cd ceres-solver && \
+    git checkout 2.1.0 && \
+    mkdir build && cd build && \
+    cmake .. \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_TESTING=OFF \
+    -DBUILD_EXAMPLES=OFF && \
+    make -j$(nproc) && \
+    make install && \
+    cd /tmp && rm -rf ceres-solver
+
+# Install Livox SDK2
+WORKDIR /tmp
+RUN git clone https://github.com/Livox-SDK/Livox-SDK2.git && \
+    cd Livox-SDK2 && \
+    mkdir build && cd build && \
+    cmake .. && make -j$(nproc) && \
+    make install && \
+    cd /tmp && rm -rf Livox-SDK2
+
+# Build livox_ros_driver2
+RUN mkdir -p /home/cc/ros2_ws/src && \
+    cd /home/cc/ros2_ws/src && \
+    git clone https://github.com/Livox-SDK/livox_ros_driver2.git && \
+    cd livox_ros_driver2 && \
+    /bin/bash -c "source /opt/ros/${ROS_DISTRO}/setup.bash && ./build.sh humble"
+
+# ---- replication additions ----
+RUN apt-get update && apt-get install -y --no-install-recommends python3-numpy \
+    && rm -rf /var/lib/apt/lists/*
+COPY CMakeLists.txt package.xml /home/cc/ros2_ws/src/II-NVM/
+COPY cmake /home/cc/ros2_ws/src/II-NVM/cmake
+COPY config /home/cc/ros2_ws/src/II-NVM/config
+COPY launch /home/cc/ros2_ws/src/II-NVM/launch
+COPY src /home/cc/ros2_ws/src/II-NVM/src
+COPY thirdparty /home/cc/ros2_ws/src/II-NVM/thirdparty
+# fix: private destructor + std::make_shared does not compile (GCC 11); make it public (image copy only)
+RUN sed -i '73s/^private:/public:/' /home/cc/ros2_ws/src/II-NVM/src/apps/main.cpp && \
+    sed -n '70,76p' /home/cc/ros2_ws/src/II-NVM/src/apps/main.cpp && \
+    cd /home/cc/ros2_ws && \
+    /bin/bash -c "source /opt/ros/humble/setup.bash && source install/setup.bash && \
+    colcon build --packages-select II_NVM --cmake-args -DCMAKE_BUILD_TYPE=Release"
+
+RUN echo '#!/bin/bash\nset -e\nsource /opt/ros/humble/setup.bash\nsource /home/cc/ros2_ws/install/setup.bash\nexport RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION:-rmw_cyclonedds_cpp}\nexec "$@"' > /ros_entrypoint.sh && \
+    chmod +x /ros_entrypoint.sh
+COPY docker/run_headless.launch.py docker/traj_recorder.py docker/eval_ate.py \
+     docker/mapping_ntu_viral.yaml docker/run_demo.sh /opt/demo/
+ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+WORKDIR /home/cc/ros2_ws
+ENTRYPOINT ["/ros_entrypoint.sh"]
+CMD ["/opt/demo/run_demo.sh"]

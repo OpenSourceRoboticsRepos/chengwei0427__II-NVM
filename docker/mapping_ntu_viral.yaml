@@ -1,0 +1,46 @@
+YAML: 1.0
+# II-NVM config for NTU-VIRAL (Ouster OS1-16 horizontal + VN100 IMU).
+# Derived from config/mapping.yaml (Livox Avia); only sensor-specific keys changed.
+
+common:
+  imu_topic: /imu/imu
+  lid_topic: /os1_cloud_node1/points
+  gravity: -9.805
+
+preprocess:
+  point_filter_num: 1
+  lidar_type: 3 # 1-AVIA 2-velodyne 3-ouster  4-robosense 5-AVIA_PC
+  blind: 0.5
+
+mapping:
+  # lidar pose in the IMU (body) frame, NTU-VIRAL lidar_horz.yaml T_Body_Lidar
+  extrinsic_T: [-0.050, 0.0, 0.055]
+  extrinsic_R: [1, 0, 0, 0, 1, 0, 0, 0, 1]
+
+odometry:
+  surf_res: 0.3
+  max_iteration: 8
+  log_print: false
+
+  size_voxel_map: 0.3
+  min_distance_points: 0.1
+  max_num_points_in_voxel: 20
+  max_distance: 15.0
+  weight_alpha: 0.9
+  weight_neighborhood: 0.1
+  max_dist_to_plane_icp: 0.3
+  init_num_frames: 20
+  voxel_neighborhood: 1
+  max_number_neighbors: 20
+  threshold_voxel_occupancy: 1
+  estimate_normal_from_neighborhood: true
+  min_number_neighbors: 20
+  power_planarity: 2.0
+  num_closest_neighbors: 1
+
+  sampling_rate: 1.5
+  max_num_residuals: 1000
+  min_num_residuals: 50
+
+  thres_translation_norm: 0.01 # m
+  thres_orientation_norm: 0.1 # deg
