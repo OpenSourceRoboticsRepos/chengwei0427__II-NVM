@@ -4,23 +4,23 @@ year: 2025
 repo: chengwei0427__II-NVM
 url: https://github.com/chengwei0427/II-NVM
 commit: 2707f29
-paper: II-NVM: Enhancing Map Accuracy and Consistency With Normal Vector-Assisted Mapping
+paper: "II-NVM: Enhancing Map Accuracy and Consistency With Normal Vector-Assisted Mapping"
 languages: C++, Python (plot script)
 ros: ROS 2 Humble (default branch ROS2; upstream also ships a ROS 1 Noetic Dockerfile for the main branch)
-upstream_docker: Dockerfile broken (Docker/Dockerfile.ros2 builds deps fine but II_NVM fails to compile: private destructor used via std::make_shared)
+upstream_docker: "Dockerfile broken (Docker/Dockerfile.ros2 builds deps fine but II_NVM fails to compile: private destructor used via std::make_shared)"
 replication_files: CLAUDE.md, docker/Dockerfile.demo, docker/run_demo.sh, docker/run_headless.launch.py, docker/mapping_ntu_viral.yaml, docker/traj_recorder.py, docker/eval_ate.py, docker/fetch_ntu_viral.sh, docker/prepare_ntu_viral.py
 base_image: osrf/ros:humble-desktop-full
-gpu_required: no
+gpu_required: "no"
 data: downloaded NTU-VIRAL eee_03 (2.0 GB zip, Hugging Face mirror; local copy reused), first 100 s converted to a 766 MB ROS 2 bag with Leica GT
 demo: II_NVM node headless (no rviz2) on NTU-VIRAL eee_03 first 100 s (Ouster OS1-16 + VN100 IMU) played at 1x, /laser_odom recorded and compared with Leica ground truth (ATE after SE(3) alignment)
 run_command: docker/fetch_ntu_viral.sh ./ntu && docker build --progress=plain -f docker/Dockerfile.demo -t osrr/chengwei0427__ii-nvm:demo . && docker run --rm --name osrr_iinvm -e ROS_DOMAIN_ID=128 -v $PWD/ntu:/data osrr/chengwei0427__ii-nvm:demo
 result: partial
-result_detail: NTU-VIRAL eee_03 first 100 s: 988 frames processed at 1x real time, 711 poses matched to Leica GT over 55.9 m; ATE RMSE 0.113 m (prism lever arm estimated), 0.249 m (plain SE3); no map-consistency metric in code; RESULT: PASS (reviewer: partial because the paper's datasets are no longer available and the map-consistency claim could not be checked; the method ran on a different public dataset)
+result_detail: "NTU-VIRAL eee_03 first 100 s: 988 frames processed at 1x real time, 711 poses matched to Leica GT over 55.9 m; ATE RMSE 0.113 m (prism lever arm estimated), 0.249 m (plain SE3); no map-consistency metric in code; RESULT: PASS (reviewer: partial because the paper's datasets are no longer available and the map-consistency claim could not be checked; the method ran on a different public dataset)"
 fixes: II_NVM_Node destructor made public in the image copy of main.cpp (compile error with std::make_shared, GCC 11); local checkout copied in instead of git clone; paper datasets unavailable (OneDrive link 404, Baidu Pan) so NTU-VIRAL used with own Ouster config; ROS1->ROS2 bag conversion with rosbags (rebuild messages to drop Header.seq); headless launch without rviz2; trajectory recorder + ATE script added (the code saves no trajectory)
 image_size: 4.2 GB
 build_minutes: 8
 work_minutes: 45
-date: 2026-12-05
+date: "2026-12-05"
 ---
 
 ## Summary
