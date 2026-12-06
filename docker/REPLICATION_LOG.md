@@ -93,7 +93,8 @@ ATE max (lever-corrected) 0.2967
 ## How to reproduce
 
 ```
-cd /data/ecervera/OSRR/RAL/2025/repos/chengwei0427__II-NVM
+git clone -b osrr-replication https://github.com/OpenSourceRoboticsRepos/chengwei0427__II-NVM.git
+cd chengwei0427__II-NVM
 docker/fetch_ntu_viral.sh ./ntu            # ~2 GB download, then crop and convert -> ./ntu/eee_03_100s
 docker build --progress=plain -f docker/Dockerfile.demo -t osrr/chengwei0427__ii-nvm:demo .
 docker run --rm --name osrr_iinvm -e ROS_DOMAIN_ID=128 -v $PWD/ntu:/data osrr/chengwei0427__ii-nvm:demo
